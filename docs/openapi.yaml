@@ -1,0 +1,68 @@
+openapi: 3.0.3
+info:
+  title: Vélib Realtime Analytics - Recommendation API
+  version: 1.0.0
+paths:
+  /api/recommendations/status:
+    get:
+      summary: État du moteur de recommandation
+      responses:
+        "200":
+          description: Informations techniques sans données personnelles
+  /api/recommendations/stations:
+    post:
+      summary: Recommander les stations
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecommendationRequest"
+      responses:
+        "200":
+          description: Classement flou explicable
+        "400":
+          description: Paramètres invalides
+        "422":
+          description: Adresse introuvable
+        "503":
+          description: Géocodage ou MongoDB indisponible
+  /api/recommendations/compare:
+    post:
+      summary: Comparer proximité, score pondéré et logique floue
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecommendationRequest"
+      responses:
+        "200":
+          description: Résultats reproductibles des trois approches
+components:
+  schemas:
+    RecommendationRequest:
+      type: object
+      properties:
+        lat:
+          type: number
+        lon:
+          type: number
+        address:
+          type: string
+        radius_m:
+          type: number
+          minimum: 100
+          maximum: 5000
+          default: 1500
+        bike_type:
+          type: string
+          enum: [indifferent, mechanical, electric]
+        profile:
+          type: string
+          enum: [balanced, proximity, availability, speed, electric]
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 20
+          default: 10

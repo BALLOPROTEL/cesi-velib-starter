@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090f1d">
+  <title>Vélib' Pulse — Real-time Analytics</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="/" aria-label="Vélib' Pulse accueil">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 18.5 10 5l4 13.5M8 14h8"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/></svg>
+        </span>
+        <span class="brand-copy"><strong>vélib'<span>pulse</span></strong><small>REAL-TIME ANALYTICS</small></span>
+      </a>
+      <div class="side-label">ESPACE MOBILITÉ</div>
+      <a class="nav-item active" href="#overview"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span> Vue d'ensemble</a>
+      <a class="nav-item" href="#map-panel"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span> Carte des stations</a>
+      <a class="nav-item" href="#stations-panel"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="7" cy="5" r=".8" fill="currentColor"/><circle cx="7" cy="12" r=".8" fill="currentColor"/><circle cx="7" cy="19" r=".8" fill="currentColor"/></svg></span> Stations</a>
+      <div class="sidebar-bottom">
+        <div class="pipeline-card">
+          <div class="pipeline-title"><span class="live-dot"></span> PIPELINE EN DIRECT</div>
+          <div class="pipe-step"><i class="pipe-icon api-icon">↗</i><span>API Vélib'</span><b>Source</b></div>
+          <div class="pipe-line"></div>
+          <div class="pipe-step"><i class="pipe-icon kafka-icon">K</i><span>Kafka</span><b>Flux</b></div>
+          <div class="pipe-line"></div>
+          <div class="pipe-step"><i class="pipe-icon spark-icon">✳</i><span>Spark</span><b>Analyse</b></div>
+          <div class="pipe-line"></div>
+          <div class="pipe-step"><i class="pipe-icon mongo-icon">◉</i><span>MongoDB</span><b>Stockage</b></div>
+        </div>
+        <div class="side-foot">Projet CESI · Traitement distribué<br>Paris &amp; Métropole</div>
+      </div>
+    </aside>
+
+    <main class="main-content" id="overview">
+      <header class="topbar">
+        <div class="breadcrumb">Mobilité urbaine <span>/</span> <strong>Vue d'ensemble</strong></div>
+        <div class="top-actions">
+          <div class="updated"><span class="live-dot"></span><span id="last-updated">Connexion au flux…</span></div>
+          <button class="icon-button" id="refresh-button" title="Actualiser les données" aria-label="Actualiser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+          <div class="avatar">VD</div>
+        </div>
+      </header>
+
+      <section class="page-heading">
+        <div>
+          <div class="eyebrow"><span class="eyebrow-line"></span> OBSERVATOIRE DU RÉSEAU</div>
+          <h1>Bonjour, <span>voici votre réseau.</span></h1>
+          <p>La disponibilité Vélib' en un coup d'œil, actualisée en temps réel.</p>
+        </div>
+        <div class="heading-date"><span class="calendar-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></span><span id="current-date">--</span></div>
+      </section>
+
+      <div id="pipeline-notice" class="notice hidden"></div>
+
+      <section class="panel recommendation-panel" id="recommendation-panel">
+        <div class="panel-heading">
+          <div>
+            <div class="panel-kicker">MOTEUR FLOU PERSONNALISÉ</div>
+            <h2>Recommandations autour de moi</h2>
+          </div>
+          <button class="compare-button" id="compare-recommendations" type="button">Comparer les méthodes</button>
+        </div>
+        <form class="recommendation-form" id="recommendation-form">
+          <label class="address-field">
+            <span>Adresse</span>
+            <div class="address-input-row">
+              <input id="recommendation-address" type="text" maxlength="300" placeholder="Ex. 18 avenue des Champs-Élysées">
+              <button id="geolocate-button" type="button" title="Utiliser ma position" aria-label="Utiliser ma position"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg></button>
+            </div>
+          </label>
+          <label><span>Rayon</span><select id="recommendation-radius"><option value="500">500 m</option><option value="1000">1 km</option><option value="1500" selected>1,5 km</option><option value="2500">2,5 km</option><option value="5000">5 km</option></select></label>
+          <label><span>Vélo</span><select id="recommendation-type"><option value="indifferent">Indifférent</option><option value="mechanical">Mécanique</option><option value="electric">Électrique</option></select></label>
+          <label><span>Profil</span><select id="recommendation-profile"><option value="balanced">Équilibré</option><option value="proximity">Proximité</option><option value="availability">Disponibilité</option><option value="speed">Rapidité</option><option value="electric">Vélo électrique</option></select></label>
+          <button class="recommend-button" type="submit">Recommander</button>
+        </form>
+        <p class="privacy-note">Une adresse saisie est envoyée au service public Nominatim (OpenStreetMap) pour la convertir en position. Elle n'est ni publiée dans Kafka ni conservée par l'application. Vous pouvez aussi utiliser votre position sans saisir d'adresse.</p>
+        <div id="recommendation-status" class="recommendation-status hidden"></div>
+        <section id="recommendation-comparison" class="comparison-panel hidden" aria-live="polite">
+          <h3>Comparaison des méthodes</h3>
+          <p>Les listes ci-dessous classent les mêmes stations selon des critères différents.</p>
+          <div class="comparison-methods" id="comparison-methods"></div>
+        </section>
+        <div class="recommendation-results" id="recommendation-results">
+          <div class="empty-state">Utilisez votre position ou saisissez une adresse pour obtenir des recommandations.</div>
+        </div>
+      </section>
+
+      <section class="kpi-grid" aria-label="Indicateurs clés">
+        <article class="kpi-card accent-cyan">
+          <div class="kpi-top"><span class="kpi-label">VÉLOS DISPONIBLES</span><span class="kpi-icon cyan" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M5.5 17.5 9 10l4 7.5M9 10h5l4.5 7.5M12 6h3"/></svg></span></div>
+          <div class="kpi-value" id="kpi-bikes">—</div>
+          <div class="kpi-bottom"><span class="mini-dot cyan-dot"></span><span id="kpi-bike-types">Mécaniques — · Électriques —</span></div>
+        </article>
+        <article class="kpi-card accent-violet">
+          <div class="kpi-top"><span class="kpi-label">BORNES LIBRES</span><span class="kpi-icon violet" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg></span></div>
+          <div class="kpi-value" id="kpi-docks">—</div>
+          <div class="kpi-bottom"><span class="mini-dot violet-dot"></span><span>Places disponibles au retour</span></div>
+        </article>
+        <article class="kpi-card accent-green">
+          <div class="kpi-top"><span class="kpi-label">STATIONS OPÉRATIONNELLES</span><span class="kpi-icon green" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span></div>
+          <div class="kpi-value"><span id="kpi-operational">—</span><small id="kpi-total-stations">/ —</small></div>
+          <div class="kpi-bottom"><span class="mini-dot green-dot"></span><span>En capacité de louer</span></div>
+        </article>
+        <article class="kpi-card accent-amber">
+          <div class="kpi-top"><span class="kpi-label">OCCUPATION DU RÉSEAU</span><span class="kpi-icon amber" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V8M10 19V5M16 19v-7M22 19H2"/></svg></span></div>
+          <div class="kpi-value"><span id="kpi-occupancy">—</span><small>%</small></div>
+          <div class="progress-track"><div class="progress-fill" id="occupancy-bar"></div></div>
+          <div class="kpi-bottom"><span id="occupancy-caption">Vélos / capacité totale connue</span></div>
+        </article>
+      </section>
+
+      <section class="content-grid">
+        <article class="panel trend-panel">
+          <div class="panel-heading">
+            <div><div class="panel-kicker">TENDANCE DU RÉSEAU</div><h2>Disponibilité sur 5 minutes</h2></div>
+            <span class="period-pill">Fenêtres de 5 min</span>
+          </div>
+          <div class="chart-wrap"><canvas id="trend-chart" aria-label="Disponibilité vélo sur cinq minutes"></canvas><div class="chart-empty hidden" id="trend-empty">Les premières fenêtres de 5 minutes apparaîtront ici.</div></div>
+          <div class="chart-legend"><span><i class="legend-line bikes-line"></i> Vélos disponibles</span><span><i class="legend-line docks-line"></i> Bornes libres</span><span class="chart-footnote">Source : agrégations Spark</span></div>
+        </article>
+        <article class="panel composition-panel">
+          <div class="panel-heading">
+            <div><div class="panel-kicker">FLOTTE DISPONIBLE</div><h2>Types de vélos</h2></div>
+          </div>
+          <div class="donut-wrap"><canvas id="fleet-chart" aria-label="Répartition des types de vélos"></canvas><div class="donut-center"><strong id="fleet-total">—</strong><span>VÉLOS</span></div></div>
+          <div class="fleet-legend">
+            <div><span class="legend-key"><i class="key-square mechanical-key"></i>Mécaniques</span><strong id="fleet-mechanical">—</strong></div>
+            <div><span class="legend-key"><i class="key-square electric-key"></i>Électriques</span><strong id="fleet-electric">—</strong></div>
+          </div>
+          <div class="fleet-note">Répartition calculée à partir des types publiés par la source GBFS.</div>
+        </article>
+      </section>
+
+      <section class="content-grid lower-grid">
+        <article class="panel map-panel" id="map-panel">
+          <div class="panel-heading">
+            <div><div class="panel-kicker">VUE GÉOGRAPHIQUE</div><h2>Stations en temps réel</h2></div>
+            <div class="map-legend"><span><i class="map-dot available-dot"></i>Disponible</span><span><i class="map-dot alert-dot"></i>À surveiller</span></div>
+          </div>
+          <div id="station-map" class="station-map"></div>
+        </article>
+        <article class="panel watch-panel">
+          <div class="panel-heading">
+            <div><div class="panel-kicker">ATTENTION REQUISE</div><h2>Stations à surveiller</h2></div>
+          </div>
+          <div class="watch-list" id="watch-list"><div class="empty-state">Chargement des stations…</div></div>
+          <a class="text-link" href="#stations-panel">Voir toutes les stations <span>→</span></a>
+        </article>
+      </section>
+
+      <section class="panel stations-panel" id="stations-panel">
+        <div class="panel-heading stations-heading">
+          <div><div class="panel-kicker">EXPLORER LE RÉSEAU</div><h2>Toutes les stations <span class="table-count" id="table-count">—</span></h2></div>
+          <label class="search-box"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="station-search" type="search" placeholder="Rechercher une station…"></label>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>STATION</th><th>DISPONIBILITÉ</th><th>VÉLOS</th><th>MÉCANIQUES</th><th>ÉLECTRIQUES</th><th>BORNES LIBRES</th><th>ÉTAT</th></tr></thead>
+            <tbody id="station-rows"><tr><td class="empty-state" colspan="7">En attente des données du pipeline…</td></tr></tbody>
+          </table>
+        </div>
+        <div class="table-footer"><span id="table-summary">—</span><span>Les indicateurs reflètent le dernier instantané reçu.</span></div>
+      </section>
+      <footer class="footer"><span><i class="mini-dot green-dot"></i> API → Kafka → Spark → MongoDB</span><span>Vélib' Pulse · Projet CESI · Données Open Data</span></footer>
+    </main>
+  </div>
+
+  <div class="toast hidden" id="toast" role="status"></div>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="{{ url_for('static', filename='dashboard.js') }}"></script>
+</body>
+</html>

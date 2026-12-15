@@ -1,1 +1,5 @@
 requests>=2.31,<3
+kafka-python>=2.2,<3
+pyspark==3.5.6
+Flask>=3.0,<4
+pymongo>=4.8,<5
